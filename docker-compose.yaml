@@ -1,0 +1,63 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:13
+    environment:
+      POSTGRES_USER: ${_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${_POSTGRES_PASSWORD}
+      POSTGRES_DB: ${_POSTGRES_DB}
+    volumes:
+      - postgres-db-volume:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 5s
+      retries: 5
+
+  airflow-webserver:
+    image: apache/airflow:${AIRFLOW_IMAGE_VERSION}
+    command: webserver
+    environment:
+      - AIRFLOW__CORE__EXECUTOR=CeleryExecutor
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=${AIRFLOW__DATABASE__SQL_ALCHEMY_CONN}
+      - AIRFLOW__CORE__LOAD_EXAMPLES=${AIRFLOW__DATABASE__LOAD_EXAMPLES}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ${AIRFLOW_DAGS_DIR}:/opt/airflow/dags
+      - ${AIRFLOW_LOGS_DIR}:/opt/airflow/logs
+      - ${AIRFLOW_PLUGINS_DIR}:/opt/airflow/plugins
+    ports:
+      - "8080:8080"
+    user: "${AIRFLOW_UID}"
+
+  airflow-scheduler:
+    image: apache/airflow:${AIRFLOW_IMAGE_VERSION}
+    command: scheduler
+    environment:
+      - AIRFLOW__CORE__EXECUTOR=CeleryExecutor
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=${AIRFLOW__DATABASE__SQL_ALCHEMY_CONN}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ${AIRFLOW_DAGS_DIR}:/opt/airflow/dags
+      - ${AIRFLOW_LOGS_DIR}:/opt/airflow/logs
+      - ${AIRFLOW_PLUGINS_DIR}:/opt/airflow/plugins
+    user: "${AIRFLOW_UID}"
+
+  airflow-triggerer:
+    image: apache/airflow:${AIRFLOW_IMAGE_VERSION}
+    command: triggerer
+    environment:
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=${AIRFLOW__DATABASE__SQL_ALCHEMY_CONN}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ${AIRFLOW_LOGS_DIR}:/opt/airflow/logs
+    user: "${AIRFLOW_UID}"
+
+volumes:
+  postgres-db-volume:
