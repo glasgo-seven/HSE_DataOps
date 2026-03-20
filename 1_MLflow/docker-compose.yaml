@@ -1,0 +1,32 @@
+version: '3.8'
+services:
+  mlflow_db:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: ${MLFLOW_DB_USER}
+      POSTGRES_PASSWORD: ${MLFLOW_DB_PASS}
+      POSTGRES_DB: ${MLFLOW_DB_NAME}
+    volumes:
+      - pgdata_mlflow:/var/lib/postgresql/data
+    networks:
+      - mlflow_net
+
+  mlflow:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      MLFLOW_TRACKING_URI: http://localhost:5000
+    depends_on:
+      - mlflow_db
+    networks:
+      - mlflow_net
+    volumes:
+      - mlflow_artifacts:/app/mlruns
+
+volumes:
+  pgdata_mlflow:
+  mlflow_artifacts:
+
+networks:
+  mlflow_net:
