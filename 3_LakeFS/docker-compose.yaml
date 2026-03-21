@@ -1,68 +1,41 @@
-version: '3.8'
-
+version: '3'
 services:
-  lakefs_db:
-    image: postgres:13-alpine
-    container_name: lakefs_db
-    environment:
-      POSTGRES_USER: ${LAKEFS_DB_USER:-lakefs}
-      POSTGRES_PASSWORD: ${LAKEFS_DB_PASS:-lakefs_pass_123}
-      POSTGRES_DB: ${LAKEFS_DB_NAME:-lakefs_db}
-    volumes:
-      - lakefs_db_data:/var/lib/postgresql/data
-    networks:
-      - ${LAKEFS_NETWORK:-lakefs_net}
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U lakefs"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-
-  minio:
-    image: minio/minio:latest
-    container_name: minio
-    command: server /data --console-address ":9001"
-    ports:
-      - "9000:9000"  # S3 API
-      - "9001:9001"  # Web Console
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin_123}
-    volumes:
-      - minio_data:/data
-    networks:
-      - ${LAKEFS_NETWORK:-lakefs_net}
-
   lakefs:
     image: treeverse/lakefs:latest
-    container_name: lakefs
     ports:
       - "8000:8000"
     environment:
-      AKEFS_DATABASE_TYPE: postgres
-      LAKEFS_DATABASE_CONNECTION_STRING: "postgres://lakefs:lakefs_pass_123@lakefs_db:5432/lakefs_db?sslmode=disable"
-      
-      LAKEFS_AUTH_ENCRYPT_SECRET_KEY: ${LAKEFS_SECRET_KEY:-super_secret_encrypt_key_must_be_32_chars_min}
-      
-      LAKEFS_BLOCKSTORE_TYPE: s3
-      LAKEFS_BLOCKSTORE_S3_ENDPOINT: "http://minio:9000"
-      LAKEFS_BLOCKSTORE_S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-minioadmin}
-      LAKEFS_BLOCKSTORE_S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin_123}
-      LAKEFS_BLOCKSTORE_S3_REGION: "us-east-1"
-      
-      LAKEFS_GARBAGE_COLLECTION_ENABLED: "false"
-      LAKEFS_INSTALL_USAGE_REPORTER: "false"
-    networks:
-      - ${LAKEFS_NETWORK:-lakefs_net}
+      LAKESFS_DATABASE_CONNECTION_STRING: postgres://${LAKEFS_DB_USER}:${LAKEFS_DB_PASS}@lakefs_db:5432/${LAKEFS_DB_NAME}?sslmode=disable
+      LAKESFS_S3_CONFIG_ENDPOINT: http://minio:9000
+      LAKESFS_S3_CONFIG_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
+      LAKESFS_S3_CONFIG_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      LAKESFS_AUTH_ENCRYPT_SECRET_KEY: some_secret_key
     depends_on:
-      lakefs_db:
-        condition: service_healthy
-    restart: on-failure
+      - lakefs_db
+      - minio
+    networks:
+      - lakefs_net
 
-volumes:
-  lakefs_db_data:
-  minio_data:
+  lakefs_db:
+    image: postgres:13
+    environment:
+      POSTGRES_USER: ${LAKEFS_DB_USER}
+      POSTGRES_PASSWORD: ${LAKEFS_DB_PASS}
+      POSTGRES_DB: ${LAKEFS_DB_NAME}
+    networks:
+      - lakefs_net
+
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    networks:
+      - lakefs_net
 
 networks:
   lakefs_net:
-    driver: bridge

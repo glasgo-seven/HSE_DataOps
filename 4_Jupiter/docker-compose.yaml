@@ -1,0 +1,19 @@
+version: '3'
+services:
+  jupyterhub:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./jupyterhub_config.py:/etc/jupyterhub/jupyterhub_config.py
+      - jupyter_data:/home/jovyan
+    environment:
+      JUPYTERHUB_ADMIN: admin
+    networks:
+      - jhub_net
+
+volumes:
+  jupyter_data:
+
+networks:
+  jhub_net:
